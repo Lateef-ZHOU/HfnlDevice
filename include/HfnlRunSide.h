@@ -82,8 +82,8 @@ using HfnlCdlRange = LinearMapping<HfnlConfig::rangeStartM, HfnlConfig::cdlDBinD
 using HfnlCdlFrequency = LinearMapping<0.0, HfnlConfig::cdlBinMHz, HfnlConfig::cdlSpecFreq>;
 using HfnlCdlWind = LinearMapping<-HfnlConfig::cdlSpecFreq / 2 * HfnlConfig::cdlBinMHz * HfnlMetersPerMHz,
     HfnlConfig::cdlBinMHz * HfnlMetersPerMHz, HfnlConfig::cdlSpecFreq>;
-using HfnlHomFrame = Grid2D<HfnlHomRange, HfnlHomFrequency>;
-using HfnlCdlFrame = Grid2D<HfnlCdlRange, HfnlCdlFrequency>;
+using HfnlHomFrame = Grid2D<HfnlHomRange, HfnlHomFrequency, HfnlHomWind>;
+using HfnlCdlFrame = Grid2D<HfnlCdlRange, HfnlCdlFrequency, HfnlCdlWind>;
 using HfnlHomChannel = DAQChannel<HfnlHomRange, HfnlHomFrequency, HfnlHomWind>;
 using HfnlCdlChannel = DAQChannel<HfnlCdlRange, HfnlCdlFrequency, HfnlCdlWind>;
 
@@ -178,8 +178,8 @@ private: // NVI 可变点：派生只实现、不调用（公开的是基类那�
             }
             else (*cdlDenoised)[i] = value - cdlFloor[i % HfnlConfig::cdlSpecFreq];
         }
-        return {HfnlHomChannel(std::move(hom), std::move(homDenoised), HfnlHomWind{}, "HOM"),
-                HfnlCdlChannel(std::move(cdl), std::move(cdlDenoised), HfnlCdlWind{}, "CDL")};
+        return {HfnlHomChannel(std::move(hom), std::move(homDenoised), "HOM"),
+                HfnlCdlChannel(std::move(cdl), std::move(cdlDenoised), "CDL")};
     }
 
     QByteArray raw_{FrameBytes, Qt::Uninitialized}; // 原样帧：HOM 元素后接 CDL 元素；解析后释放
