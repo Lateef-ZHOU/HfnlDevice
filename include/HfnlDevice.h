@@ -10,7 +10,7 @@
 #include <QtQml/qqmlregistration.h>
 #include "DAQChartSpecification.h"
 #include "DAQFamily/AcqSaver.h"
-#include "DAQFamily/WindProfile.h"
+#include "DAQFamily/DAQFrames.h"
 #include <memory>
 #include <QString>
 #include <QUrl>
