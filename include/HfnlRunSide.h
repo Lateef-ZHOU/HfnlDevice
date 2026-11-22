@@ -9,6 +9,7 @@
 #include <QtGlobal> // quint64（谱元素字节）/ qint64 + Q_INT64_C（3D 值域上界）
 
 #include "DAQFamily/DAQCollector.h" // DAQCollector（族收集器基）
+#include "DAQFamily/RadialWind.h"
 
 // ============================================================
 // HfnlRunSide.h — 国实卡型号夹的**运行侧**：常量店 + 收集器。
@@ -84,21 +85,46 @@ using HfnlCdlWind = LinearMapping<-HfnlConfig::cdlSpecFreq / 2 * HfnlConfig::cdl
     HfnlConfig::cdlBinMHz * HfnlMetersPerMHz, HfnlConfig::cdlSpecFreq>;
 using HfnlHomFrame = Grid2D<HfnlHomRange, HfnlHomFrequency, HfnlHomWind>;
 using HfnlCdlFrame = Grid2D<HfnlCdlRange, HfnlCdlFrequency, HfnlCdlWind>;
-using HfnlHomChannel = DAQChannel<HfnlHomRange, HfnlHomFrequency, HfnlHomWind>;
-using HfnlCdlChannel = DAQChannel<HfnlCdlRange, HfnlCdlFrequency, HfnlCdlWind>;
+
+template<MappingLike Range, MappingLike Frequency, MappingLike Wind>
+struct HfnlChannel
+{
+    using RangeType = Range;
+    const char *name;
+    std::shared_ptr<const Grid2D<Range, Frequency, Wind>> spectrum;
+    std::shared_ptr<const Grid2D<Range, Frequency, Wind>> denoised;
+    [[nodiscard]] const std::shared_ptr<const Grid2D<Range, Frequency, Wind>> &displaySpectrum() const noexcept { return denoised; }
+    std::shared_ptr<const Array1D<Range>> radialWind;
+    std::shared_ptr<const Array1D<Range>> cnr;
+};
+
+template<MappingLike Range, MappingLike Frequency, MappingLike Wind>
+[[nodiscard]] HfnlChannel<Range, Frequency, Wind> makeHfnlChannel(std::unique_ptr<Grid2D<Range, Frequency, Wind>> values,
+    std::unique_ptr<Grid2D<Range, Frequency, Wind>> denoisedValues, const char *name)
+{
+    auto radial = RadialWindCalculation::Calc(*denoisedValues);
+    return {name, std::move(values), std::move(denoisedValues), std::move(radial.ws), std::move(radial.cnr)};
+}
+
+using HfnlHomChannel = HfnlChannel<HfnlHomRange, HfnlHomFrequency, HfnlHomWind>;
+using HfnlCdlChannel = HfnlChannel<HfnlCdlRange, HfnlCdlFrequency, HfnlCdlWind>;
 
 // 两路通道 HOM（下标 0）、CDL（下标 1）；工厂为每次尝试备齐两路 double，收包线程直接解码，
 // 收齐末包即按族标准方法处理。
 // 看门狗重试只读出生即定的参数，与收包写缓冲互不干涉。
 // 每次启动发送一份 HOM/CDL 数据后硬件停止发送；缺包使本次无法收齐，由看门狗重新发起采集。
-class HfnlCollector final : public TypedDAQCollector<HfnlHomChannel, HfnlCdlChannel>
+class HfnlCollector final : public DAQCollector
 {
 public:
     // 一帧 = HOM 全部元素后接 CDL 全部元素，每个元素 8 字节大端。
     static constexpr qsizetype FrameBytes =
         qsizetype(HfnlConfig::homSpecElement + HfnlConfig::cdlSpecElement) * HfnlConfig::elementByte;
-    // 族模板层按已校验的请求参数直接构造完整实例。
-    explicit HfnlCollector(const DAQParameters &parameters) : TypedDAQCollector(parameters) {}
+    using Frame = std::tuple<HfnlHomChannel, HfnlCdlChannel>;
+    [[nodiscard]] const Frame &channels() const noexcept { return *frame_; }
+    [[nodiscard]] bool settled() const override { return frame_.has_value(); }
+
+    // 族基按已校验的请求参数直接构造完整实例。
+    explicit HfnlCollector(const DAQParameters &parameters) : DAQCollector(parameters) {}
 
     // ── 指示区：命令 / 时限 / 造下一只（[主]，纯函数纪律：同参数同输出）──
     // 启动命令：p0/p1 固定双包，现与参数无关。看门狗换斗重发即再发本双包。
@@ -124,8 +150,10 @@ public:
     // 正确值，由收包线程交给 Collector。协程恢复在跨线程队列投递之后，那时读表量到的是
     // "主线程什么时候腾出手"——而主线程正是最忙的那个（设备与图表控制都在它上面）。
 private: // NVI 可变点：派生只实现、不调用（公开的是基类那张非虚的皮 feed）
+    std::optional<Frame> frame_;
+    void onFeed(const Feed &item, const RxTime at) override { frame_ = assemble(item, at); }
 
-    std::optional<Frame> assemble(std::span<const unsigned char> bytes, RxTime at) override
+    std::optional<Frame> assemble(std::span<const unsigned char> bytes, RxTime at)
     {
         // 硬件保证元素不跨包；非法长度整包拒收，不缓存半个元素，也不部分接收超长包。
         if (bytes.empty() || bytes.size() % HfnlConfig::elementByte != 0
@@ -178,8 +206,8 @@ private: // NVI 可变点：派生只实现、不调用（公开的是基类那�
             }
             else (*cdlDenoised)[i] = value - cdlFloor[i % HfnlConfig::cdlSpecFreq];
         }
-        return {HfnlHomChannel(std::move(hom), std::move(homDenoised), "HOM"),
-                HfnlCdlChannel(std::move(cdl), std::move(cdlDenoised), "CDL")};
+        return {makeHfnlChannel(std::move(hom), std::move(homDenoised), "HOM"),
+                makeHfnlChannel(std::move(cdl), std::move(cdlDenoised), "CDL")};
     }
 
     QByteArray raw_{FrameBytes, Qt::Uninitialized}; // 原样帧：HOM 元素后接 CDL 元素；解析后释放
