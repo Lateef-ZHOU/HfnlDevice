@@ -12,6 +12,8 @@
 #include "DAQFamily/AcqSaver.h"
 #include "DAQFamily/DAQFrames.h"
 #include <memory>
+#include <array>
+#include <boost/circular_buffer.hpp>
 #include <QString>
 #include <QUrl>
 #include <QVariantMap>
@@ -21,7 +23,8 @@
 #include "HfnlRunSide.h"        // 运行侧：常量 + 收集器
 
 // Qt 只登记具体结果元组；各项仍指向算法生成的原帧。
-using HfnlProfiles = DAQDevice<PcapHandle, HfnlCollector>::Profiles;
+using HfnlProfiles = std::tuple<std::shared_ptr<const WindProfileFrame<HfnlHomRange>>,
+    std::shared_ptr<const WindProfileFrame<HfnlCdlRange>>>;
 using HfnlChannels = DAQDevice<PcapHandle, HfnlCollector>::Channels;
 struct HfnlChannelsQml {
     Q_GADGET
@@ -35,7 +38,7 @@ struct HfnlProfilesQml
     QML_ANONYMOUS
 };
 
-// 国实官邸：组装型号命令与页面参数；两路通道的处理、落盘与风廓线由族层完成。
+// 国实官邸：组装型号命令与页面参数；两路通道的处理、落盘与风廓线由本官邸完成。
 // Qt 元对象末端：Handle、Device 与采集卡族共用这一个 QObject；析构首句先停收包再拆派生状态。
 class HfnlDevice final
 #ifdef Q_MOC_RUN
@@ -103,7 +106,7 @@ public:
 Q_SIGNALS:
     void lockChanged(HandleCore::ResourcePhase phase) override;
     void channelsReady(const HfnlChannels &channels) override;
-    void profilesReady(const HfnlProfiles &profiles) override;
+    void profilesReady(const HfnlProfiles &profiles);
 
 public:
     // **本卡没有参数下发口**：参数下行协议目前未知，真码逆向出来之前不开这口，也不留半截接线
@@ -112,6 +115,29 @@ public:
     // "启动这次采集"的参数，本该编进 buildStart，只是目前卡未实现（见 HfnlRunSide 的 accumSec_ 注）。
 
 private:
+    void onConsume(const std::shared_ptr<const HfnlCollector> &frame) override
+    {
+        Q_EMIT this->channelsReady(std::make_shared<const HfnlCollector::Frame>(frame->channels()));
+        AcqSaver::saveFrame(frame, this->objectName());
+        beams_.push_back(frame);
+        if (!frame->parameters.sync || !beams_.full()) return;
+        const auto invert = [&](auto index) {
+            using Channel = std::tuple_element_t<decltype(index)::value, HfnlCollector::Frame>;
+            using Range = typename Channel::RangeType;
+            std::array<WindProfile::Input<Range>, WindProfile::kBeams> inputs;
+            for (std::size_t beam = 0; beam < inputs.size(); ++beam)
+                inputs[beam] = {beams_[beam]->parameters.pose,
+                    std::get<decltype(index)::value>(beams_[beam]->channels()).radialWind};
+            return WindProfile::Calc<Range>(inputs, frame->frameTime());
+        };
+        HfnlProfiles profiles{invert(std::integral_constant<std::size_t, 0>{}),
+                              invert(std::integral_constant<std::size_t, 1>{})};
+        Q_EMIT this->profilesReady(profiles);
+        AcqSaver::saveWindProfiles(frame, std::move(profiles));
+    }
+
+    boost::circular_buffer<std::shared_ptr<const HfnlCollector>> beams_{WindProfile::kBeams};
+
     void PreDestruction() noexcept final
     {
         static_assert(FinalDevice<HfnlDevice, decltype(&HfnlDevice::PreDestruction)>);
