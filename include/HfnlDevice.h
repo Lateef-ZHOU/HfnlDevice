@@ -159,7 +159,7 @@ public Q_SLOTS:
     // 模板族层不能声明元对象；本类仅提供 QML 调用所需的槽入口。
     void startTest(const int accumSec, const bool save, const QUrl &folder)
     {
-        DAQDevice::startTest(accumSec, save, folder, AcqSaver::sessionDir(
+        DAQDevice::startTest(accumSec, save, QDir(folder.toLocalFile()).filesystemPath(), AcqSaver::sessionDir(
             QDateTime::currentDateTime(), this->objectName() + QStringLiteral("Test")));
     }
     void cancelTest() noexcept { DAQDevice::cancelTest(); }
