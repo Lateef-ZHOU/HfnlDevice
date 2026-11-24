@@ -73,9 +73,9 @@ int main(int argc, char **argv)
         if (backends != 1 || backend->parent() != page.get()) return 5;
         // 设备与采集卡族是同一个对象：family 即后端本身，可交叉转换到纯 C++ 族基。
         if (page->property("family").value<QObject *>() != backend || !dynamic_cast<DAQFamily *>(backend)) return 7;
-        // 族信号经页面接线交给图窗；参数类型与图窗入口不符时 QML 会报警告（warned）。
+        // 官邸信号经页面接线交给图窗；参数类型与图窗入口不符时 QML 会报警告（warned）。
         for (int channel = 0; channel < 2; ++channel) {
-            Q_EMIT qobject_cast<HfnlDevice *>(backend)->channelsReady(sampleChannels<HfnlDevice::Channels>(std::make_index_sequence<std::tuple_size_v<typename HfnlDevice::Channels::element_type>>{}));
+            Q_EMIT qobject_cast<HfnlDevice *>(backend)->channelsReady(sampleChannels<HfnlChannels>(std::make_index_sequence<std::tuple_size_v<typename HfnlChannels::element_type>>{}));
             HfnlProfiles profiles;
             std::apply([&](auto &...p) {
                 ((p = std::make_shared<const std::remove_const_t<typename std::decay_t<decltype(p)>::element_type>>(

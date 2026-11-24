@@ -25,7 +25,7 @@
 // Qt 只登记具体结果元组；各项仍指向算法生成的原帧。
 using HfnlProfiles = std::tuple<std::shared_ptr<const WindProfileFrame<HfnlHomRange>>,
     std::shared_ptr<const WindProfileFrame<HfnlCdlRange>>>;
-using HfnlChannels = DAQDevice<PcapHandle, HfnlCollector>::Channels;
+using HfnlChannels = std::shared_ptr<const HfnlCollector::Frame>;
 struct HfnlChannelsQml {
     Q_GADGET
     QML_FOREIGN(HfnlChannels)
@@ -102,10 +102,10 @@ public:
                  {"cdlPlotConfiguration", cdlPlotConfiguration}};
     }
 
-// 族信号按通道下标：0 = HOM，1 = CDL。
+// 结果元组按通道下标排列：0 = HOM，1 = CDL。
 Q_SIGNALS:
     void lockChanged(HandleCore::ResourcePhase phase) override;
-    void channelsReady(const HfnlChannels &channels) override;
+    void channelsReady(const HfnlChannels &channels);
     void profilesReady(const HfnlProfiles &profiles);
 
 public:
