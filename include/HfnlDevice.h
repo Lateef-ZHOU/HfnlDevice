@@ -7,7 +7,7 @@
 #include "WindBarbItem.h"
 #include "SurfaceItem.h"
 #include "Wind2DItem.h"
-#include <QDateTime>
+#include <chrono>
 #include <QtQml/qqmlregistration.h>
 #include "DAQChartSpecification.h"
 #include "DAQFamily/AcqSaver.h"
@@ -161,7 +161,7 @@ public Q_SLOTS:
     void startTest(const int accumSec, const bool save, const QUrl &folder)
     {
         DAQDevice::startTest(accumSec, save, QDir(folder.toLocalFile()).filesystemPath(), AcqSaver::sessionDir(
-            QDateTime::currentDateTime(), this->objectName().toStdString() + "Test"));
+            std::chrono::system_clock::now(), this->objectName().toStdString() + "Test"));
     }
     void cancelTest() noexcept { DAQDevice::cancelTest(); }
 
