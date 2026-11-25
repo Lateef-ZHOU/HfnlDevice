@@ -24,8 +24,8 @@
 #include "HfnlRunSide.h"        // 运行侧：常量 + 收集器
 
 // Qt 只登记具体结果元组；各项仍指向算法生成的原帧。
-using HfnlProfiles = std::tuple<std::shared_ptr<const WindProfileFrame<HfnlHomRange>>,
-    std::shared_ptr<const WindProfileFrame<HfnlCdlRange>>>;
+using HfnlProfiles = std::tuple<AcqSaver::ProfileChannel<HfnlHomRange>,
+    AcqSaver::ProfileChannel<HfnlCdlRange>>;
 using HfnlChannels = std::shared_ptr<const HfnlCollector::Frame>;
 struct HfnlChannelsQml {
     Q_GADGET
@@ -129,7 +129,8 @@ private:
             for (std::size_t beam = 0; beam < inputs.size(); ++beam)
                 inputs[beam] = {beams_[beam]->parameters.pose,
                     std::get<decltype(index)::value>(beams_[beam]->channels()).radialWind};
-            return WindProfile::Calc<Range>(inputs, frame->frameTime());
+            return AcqSaver::ProfileChannel<Range>{std::get<decltype(index)::value>(frame->channels()).name,
+                WindProfile::Calc<Range>(inputs, frame->frameTime())};
         };
         HfnlProfiles profiles{invert(std::integral_constant<std::size_t, 0>{}),
                               invert(std::integral_constant<std::size_t, 1>{})};
@@ -172,7 +173,7 @@ class HfnlHomWindBarb
 #ifdef Q_MOC_RUN
     : public WindBarbChart
 #else
-    : public WindBarbItem<typename std::tuple_element_t<0, HfnlProfiles>::element_type>
+    : public WindBarbItem<WindProfileFrame<HfnlHomRange>>
 #endif
 {
     Q_OBJECT
@@ -180,7 +181,7 @@ class HfnlHomWindBarb
 public:
     explicit HfnlHomWindBarb(QQuickItem *parent = nullptr) : WindBarbItem(parent) {}
     Q_INVOKABLE void appendProfiles(const HfnlProfiles &profiles)
-    { appendColumn(std::get<0>(profiles)); }
+    { appendColumn(std::get<0>(profiles).profile); }
 };
 
 // 末端仅提供 Qt 入口；历史和绘制由 ChartCore 的模板实现。
@@ -188,7 +189,7 @@ class HfnlCdlWindBarb
 #ifdef Q_MOC_RUN
     : public WindBarbChart
 #else
-    : public WindBarbItem<typename std::tuple_element_t<1, HfnlProfiles>::element_type>
+    : public WindBarbItem<WindProfileFrame<HfnlCdlRange>>
 #endif
 {
     Q_OBJECT
@@ -196,7 +197,7 @@ class HfnlCdlWindBarb
 public:
     explicit HfnlCdlWindBarb(QQuickItem *parent = nullptr) : WindBarbItem(parent) {}
     Q_INVOKABLE void appendProfiles(const HfnlProfiles &profiles)
-    { appendColumn(std::get<1>(profiles)); }
+    { appendColumn(std::get<1>(profiles).profile); }
 };
 
 // 仅适配 Qt 元对象；类型与只读份额直达绘图数值入口。
@@ -209,7 +210,7 @@ public:
     Q_INVOKABLE bool setData(const HfnlChannels &channels, double low, double high)
     {
         if (!channels) return false;
-        return setSpectrum(std::get<0>(*channels).displaySpectrum(), low, high);
+        return setSpectrum(std::get<0>(*channels).denoised, low, high);
     }
 };
 
@@ -251,7 +252,7 @@ public:
     Q_INVOKABLE bool setData(const HfnlChannels &channels, double low, double high)
     {
         if (!channels) return false;
-        return setSpectrum(std::get<1>(*channels).displaySpectrum(), low, high);
+        return setSpectrum(std::get<1>(*channels).denoised, low, high);
     }
 };
 

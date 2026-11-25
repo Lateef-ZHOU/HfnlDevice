@@ -42,7 +42,7 @@ Channels sampleChannels(std::index_sequence<I...>)
         std::fill(spectrum->begin(), spectrum->end(), 1.0);
         std::shared_ptr<const S> shared = std::move(spectrum);
         auto radial = RadialWindCalculation::Calc(*shared);
-        return C{nullptr, shared, shared, std::move(radial.ws), std::move(radial.cnr)};
+        return C{{"probe", shared, std::move(radial.ws), std::move(radial.cnr)}, shared};
     };
     return std::make_shared<typename Channels::element_type>(channel.template operator()<std::tuple_element_t<I, typename Channels::element_type>>()...);
 }
@@ -78,7 +78,7 @@ int main(int argc, char **argv)
             Q_EMIT qobject_cast<HfnlDevice *>(backend)->channelsReady(sampleChannels<HfnlChannels>(std::make_index_sequence<std::tuple_size_v<typename HfnlChannels::element_type>>{}));
             HfnlProfiles profiles;
             std::apply([&](auto &...p) {
-                ((p = std::make_shared<const std::remove_const_t<typename std::decay_t<decltype(p)>::element_type>>(
+                ((p.profile = std::make_shared<typename decltype(p.profile)::element_type>(
                     std::chrono::system_clock::now(), 30.0)), ...);
             }, profiles);
             Q_EMIT qobject_cast<HfnlDevice *>(backend)->profilesReady(profiles);
