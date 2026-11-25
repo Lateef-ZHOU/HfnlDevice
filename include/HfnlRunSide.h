@@ -88,7 +88,7 @@ using HfnlHomFrame = Grid2D<HfnlHomRange, HfnlHomFrequency, HfnlHomWind>;
 using HfnlCdlFrame = Grid2D<HfnlCdlRange, HfnlCdlFrequency, HfnlCdlWind>;
 
 template<MappingLike Range, MappingLike Frequency, MappingLike Wind>
-struct HfnlChannel : AcqSaver::WindChannel<Range, Frequency, Wind>
+struct HfnlChannel : AcqSaver::WindChannel::Data<Range, Frequency, Wind>
 {
     std::shared_ptr<const Grid2D<Range, Frequency, Wind>> denoised;
 };
