@@ -119,7 +119,7 @@ public:
     [[nodiscard]] bool settled() const override { return frame_.has_value(); }
 
     // 族基按已校验的请求参数直接构造完整实例。
-    explicit HfnlCollector(const DAQParameters &parameters) : DAQCollector(parameters) {}
+    explicit HfnlCollector(const DAQSnapshot &parameters) : DAQCollector(parameters) {}
 
     // ── 指示区：命令 / 时限 / 造下一只（[主]，纯函数纪律：同参数同输出）──
     // 启动命令：p0/p1 固定双包，现与参数无关。看门狗换斗重发即再发本双包。

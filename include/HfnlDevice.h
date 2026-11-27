@@ -81,15 +81,14 @@ public:
                  {"accumDefault", HfnlConfig::accumDefault}, {"saveDirDefault", QUrl::fromLocalFile(QDir::currentPath())}}; }
 
     // 型号判据：累积时间须在 国实卡 的范围内，越界记录原因并返回空；不造 Collector、不发令。
-    [[nodiscard]] std::optional<DAQParameters> paramsFor(int accumSec, std::optional<WorldModel> pose,
-        std::optional<std::filesystem::path> saveRoot, std::string sessionDir, bool sync) const override
+    [[nodiscard]] std::shared_ptr<DAQParameters> paramsFor(int accumSec) const override
     {
         if (accumSec < HfnlConfig::accumMin || accumSec > HfnlConfig::accumMax)
         {
             Q_EMIT this->logMessage(std::format("累积时间 {} 秒超出本型号范围（{}~{} 秒），未启动", accumSec, HfnlConfig::accumMin, HfnlConfig::accumMax));
-            return std::nullopt;
+            return {};
         }
-        return DAQParameters(*this, accumSec, std::move(pose), std::move(saveRoot), std::move(sessionDir), sync);
+        return this->parametersForModel(accumSec);
     }
     // 单次数据发送完毕后硬件自动停止，没有中止命令。
     std::vector<std::vector<unsigned char>> stopCommands() const override { return {}; }
@@ -124,13 +123,13 @@ private:
             AcqSaver::saveWind(frame->frameTime(), card, frame->parameters, ch...);
         }, frame->channels());
         beams_.push_back(frame);
-        if (!frame->parameters.sync || !beams_.full()) return;
+        if (!frame->parameters.runtime.sync || !beams_.full()) return;
         const auto invert = [&](auto index) {
             using Channel = std::tuple_element_t<decltype(index)::value, HfnlCollector::Frame>;
             using Range = typename Channel::RangeType;
             std::array<WindProfile::Input<Range>, WindProfile::kBeams> inputs;
             for (std::size_t beam = 0; beam < inputs.size(); ++beam)
-                inputs[beam] = {beams_[beam]->parameters.pose,
+                inputs[beam] = {beams_[beam]->parameters.runtime.pose,
                     std::get<decltype(index)::value>(beams_[beam]->channels()).radialWind};
             return AcqSaver::ProfileChannel<Range>{std::get<decltype(index)::value>(frame->channels()).name,
                 WindProfile::Calc<Range>(inputs, frame->frameTime())};

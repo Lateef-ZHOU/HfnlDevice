@@ -16,10 +16,9 @@ Q_IMPORT_QML_PLUGIN(LidarUIPlugin)
 Q_IMPORT_QML_PLUGIN(LidarChartsPlugin)
 Q_IMPORT_QML_PLUGIN(LidarTaskUIPlugin)
 Q_IMPORT_QML_PLUGIN(LidarHfnlDevicePlugin)
-struct TestKey : DAQParamsKey { TestKey() {} };
 bool verifyDecodedArrays()
 {
-    HfnlCollector collector(DAQParameters(TestKey{}, 1, {}, {}, {}, false));
+    HfnlCollector collector(DAQSnapshot{1, {}});
     std::vector<unsigned char> raw((HfnlConfig::homSpecElement + HfnlConfig::cdlSpecElement) * 8);
     // HOM: (-3)^2 + 4^2；CDL: 高位标志不属于 42 位功率。
     qToBigEndian<quint64>((quint64(0x1ffffd) << 21) | 4, raw.data());
