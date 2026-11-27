@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cstring>
 #include <span>
-#include <QByteArray>
 #include <QtEndian>
 #include <QtGlobal> // quint64（谱元素字节）/ qint64 + Q_INT64_C（3D 值域上界）
 
@@ -118,18 +117,25 @@ public:
     [[nodiscard]] const Frame &channels() const noexcept { return *frame_; }
     [[nodiscard]] bool settled() const override { return frame_.has_value(); }
 
-    // 族基按已校验的请求参数直接构造完整实例。
-    explicit HfnlCollector(const DAQSnapshot &parameters) : DAQCollector(parameters) {}
+    // 官邸签发原型，设备用 makeSelf 创建本次尝试。
+    HfnlCollector(const DAQParamsKey &, int seconds, Runtime timing = {})
+        : DAQCollector(std::move(timing)), accumSec(seconds) {}
+    const int accumSec;
+    [[nodiscard]] std::shared_ptr<HfnlCollector> makeSelf() const
+    {
+        return std::make_shared<HfnlCollector>(static_cast<const DAQParamsKey &>(*this), accumSec, runtime);
+    }
+
 
     // ── 指示区：命令 / 时限 / 造下一只（[主]，纯函数纪律：同参数同输出）──
     // 启动命令：p0/p1 固定双包，现与参数无关。看门狗换斗重发即再发本双包。
-    // **[预留] 累积时间本该编在这里**：parameters.accumSec 的语义是"卡累积这么久再吐一张谱"，那是
+    // **[预留] 累积时间本该编在这里**：accumSec 的语义是"卡累积这么久再吐一张谱"，那是
     // 启动这次采集的参数。目前卡没实现这个功能（是采集卡落后于我们），故本口暂时不吃它，
     // 它眼下只兑现了 timeoutMs 那一半用途。卡跟上之后改的是 acqCommands，本口签名不变。
     [[nodiscard]] std::vector<std::vector<unsigned char>> buildStart() const override { return acqCommands(); }
     // 单次数据发送完毕后硬件自动停止；buildStop 沿用基类空表，当前没有额外的 abort 命令。
     // 单次尝试时限 = 累积时间 + 2 s 余量：到点未齐即换新斗重发（重试是 Device 内政，不出协程）。
-    [[nodiscard]] int timeoutMs() const override { return (parameters.accumSec + 2) * 1000; }
+    [[nodiscard]] int timeoutMs() const override { return (accumSec + 2) * 1000; }
     // 同参数、独立的初始收集区；只读取原对象的不可变配置。
 
     // 可变点：吃一口料，只校验元素对齐并按序放置字节；凑齐的那一口解析两路功率谱（构造通道即算径向风与 CNR）。
@@ -156,19 +162,20 @@ private: // NVI 可变点：派生只实现、不调用（公开的是基类那�
             return std::nullopt;
         if (received_ == 0)
             frameTime_ = at;
-        std::memcpy(raw_.data() + received_, bytes.data(), bytes.size());
+        if (!raw_) raw_ = std::make_unique_for_overwrite<char[]>(FrameBytes);
+        std::memcpy(raw_.get() + received_, bytes.data(), bytes.size());
         received_ += static_cast<qsizetype>(bytes.size());
         if (received_ != FrameBytes)
             return std::nullopt;
         auto channels = decode();
-        raw_ = QByteArray();
+        raw_.reset();
         return channels;
     }
 
     // HOM 元素为 21 位有符号 I/Q，功率 = I² + Q²（先整数求和再精确转 double）；CDL 元素低 42 位即功率。
     Frame decode() const
     {
-        const char *const bytes = raw_.constData();
+        const char *const bytes = raw_.get();
         const auto word = [bytes](const int i) { return qFromBigEndian<quint64>(bytes + i * HfnlConfig::elementByte); };
         auto hom = std::make_unique<HfnlHomFrame>();
         auto homDenoised = std::make_unique<HfnlHomFrame>();
@@ -205,7 +212,7 @@ private: // NVI 可变点：派生只实现、不调用（公开的是基类那�
                 makeHfnlChannel(std::move(cdl), std::move(cdlDenoised), "CDL")};
     }
 
-    QByteArray raw_{FrameBytes, Qt::Uninitialized}; // 原样帧：HOM 元素后接 CDL 元素；解析后释放
+    std::unique_ptr<char[]> raw_; // 原样帧：HOM 元素后接 CDL 元素；解析后释放
     qsizetype received_ = 0;                        // 已收字节，凑满 FrameBytes 即齐；可在单包内跨 HOM/CDL 分界
 
 private:

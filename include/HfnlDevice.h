@@ -81,7 +81,7 @@ public:
                  {"accumDefault", HfnlConfig::accumDefault}, {"saveDirDefault", QUrl::fromLocalFile(QDir::currentPath())}}; }
 
     // 型号判据：累积时间须在 国实卡 的范围内，越界记录原因并返回空；不造 Collector、不发令。
-    [[nodiscard]] std::shared_ptr<DAQParameters> paramsFor(int accumSec) const override
+    [[nodiscard]] std::shared_ptr<DAQCollector> paramsFor(int accumSec) const override
     {
         if (accumSec < HfnlConfig::accumMin || accumSec > HfnlConfig::accumMax)
         {
@@ -120,16 +120,16 @@ private:
         Q_EMIT this->channelsReady(std::make_shared<const HfnlCollector::Frame>(frame->channels()));
         const auto card = this->objectName().toStdString();
         std::apply([&](const auto &...ch) {
-            AcqSaver::saveWind(frame->frameTime(), card, frame->parameters, ch...);
+            AcqSaver::saveWind(frame->frameTime(), card, {frame->accumSec, frame->runtime}, ch...);
         }, frame->channels());
         beams_.push_back(frame);
-        if (!frame->parameters.runtime.sync || !beams_.full()) return;
+        if (!frame->runtime.sync || !beams_.full()) return;
         const auto invert = [&](auto index) {
             using Channel = std::tuple_element_t<decltype(index)::value, HfnlCollector::Frame>;
             using Range = typename Channel::RangeType;
             std::array<WindProfile::Input<Range>, WindProfile::kBeams> inputs;
             for (std::size_t beam = 0; beam < inputs.size(); ++beam)
-                inputs[beam] = {beams_[beam]->parameters.runtime.pose,
+                inputs[beam] = {beams_[beam]->runtime.pose,
                     std::get<decltype(index)::value>(beams_[beam]->channels()).radialWind};
             return AcqSaver::ProfileChannel<Range>{std::get<decltype(index)::value>(frame->channels()).name,
                 WindProfile::Calc<Range>(inputs, frame->frameTime())};
@@ -138,7 +138,7 @@ private:
                               invert(std::integral_constant<std::size_t, 1>{})};
         Q_EMIT this->profilesReady(profiles);
         std::apply([&](const auto &...ch) {
-            AcqSaver::saveProfile(frame->frameTime(), card, frame->parameters, ch...);
+            AcqSaver::saveProfile(frame->frameTime(), card, {frame->accumSec, frame->runtime}, ch...);
         }, profiles);
     }
 
