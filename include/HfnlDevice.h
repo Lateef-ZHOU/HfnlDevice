@@ -90,8 +90,6 @@ public:
         }
         return this->parametersForModel(accumSec);
     }
-    // 单次数据发送完毕后硬件自动停止，没有中止命令。
-    std::vector<std::vector<unsigned char>> stopCommands() const override { return {}; }
     Q_INVOKABLE [[nodiscard]] QVariantMap chartParameters() const
     {
         const auto homPlotConfiguration = DAQChartSpecification::make<HfnlHomRange, HfnlHomFrequency>(
