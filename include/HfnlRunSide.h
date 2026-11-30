@@ -121,10 +121,9 @@ public:
     HfnlCollector(const DAQParamsKey &, int seconds, Runtime timing = {})
         : DAQCollector(std::move(timing)), accumSec(seconds) {}
     const int accumSec;
-    template<class Storage = HfnlCollector>
-    [[nodiscard]] std::shared_ptr<Storage> makeSelf() const
+    [[nodiscard]] std::shared_ptr<HfnlCollector> makeSelf() const
     {
-        return std::make_shared<Storage>(static_cast<const DAQParamsKey &>(*this), accumSec, runtime);
+        return std::make_shared<HfnlCollector>(static_cast<const DAQParamsKey &>(*this), accumSec, runtime);
     }
 
 
