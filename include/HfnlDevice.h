@@ -1,4 +1,5 @@
 #pragma once
+#include "ObjectPolicy.h"
 #include <QDir>
 #include <filesystem>
 #include <vector>
@@ -144,7 +145,8 @@ private:
 
     void PreDestruction() noexcept final
     {
-        static_assert(FinalDevice<HfnlDevice, decltype(&HfnlDevice::PreDestruction)>);
+        static_assert(FinalLifecycleLayer<HfnlDevice, decltype(&HfnlDevice::PreDestruction),
+                                          HandleBase, DeviceBase>);
         DAQDevice::PreDestruction();
     }
 
