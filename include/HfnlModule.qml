@@ -76,7 +76,8 @@ ModulePage {
                 readonly property var spec: internals.chartParameters.homPlotConfiguration
                 configuration: ({
                         heightBins: spec.rows,
-                        maxHeight: spec.rows * spec.gateSpacing,
+                        minHeight: spec.rangeStart,
+                        maxHeight: spec.rangeStop,
                         capacity: spec.barbCapacity,
                         columnSeconds: spec.barbColumn
                     })
@@ -93,7 +94,8 @@ ModulePage {
                 readonly property var spec: internals.chartParameters.cdlPlotConfiguration
                 configuration: ({
                         heightBins: spec.rows,
-                        maxHeight: spec.rows * spec.gateSpacing,
+                        minHeight: spec.rangeStart,
+                        maxHeight: spec.rangeStop,
                         capacity: spec.barbCapacity,
                         columnSeconds: spec.barbColumn
                     })
