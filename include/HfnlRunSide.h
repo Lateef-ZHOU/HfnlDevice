@@ -83,18 +83,18 @@ using HfnlCdlRange = LinearMapping<HfnlConfig::rangeStartM, HfnlConfig::cdlDBinD
 using HfnlCdlFrequency = LinearMapping<0.0, HfnlConfig::cdlBinMHz, HfnlConfig::cdlSpecFreq>;
 using HfnlCdlWind = LinearMapping<-HfnlConfig::cdlSpecFreq / 2 * HfnlConfig::cdlBinMHz * HfnlMetersPerMHz,
     HfnlConfig::cdlBinMHz * HfnlMetersPerMHz, HfnlConfig::cdlSpecFreq>;
-using HfnlHomFrame = Grid2D<HfnlHomRange, HfnlHomFrequency, HfnlHomWind>;
-using HfnlCdlFrame = Grid2D<HfnlCdlRange, HfnlCdlFrequency, HfnlCdlWind>;
+using HfnlHomFrame = PowerSpectrum<HfnlHomRange, HfnlHomFrequency, HfnlHomWind>;
+using HfnlCdlFrame = PowerSpectrum<HfnlCdlRange, HfnlCdlFrequency, HfnlCdlWind>;
 
 template<MappingLike Range, MappingLike Frequency, MappingLike Wind>
 struct HfnlChannel : AcqSaver::WindChannel<Range, Frequency, Wind>
 {
-    std::shared_ptr<const Grid2D<Range, Frequency, Wind>> denoised;
+    std::shared_ptr<const PowerSpectrum<Range, Frequency, Wind>> denoised;
 };
 
 template<MappingLike Range, MappingLike Frequency, MappingLike Wind>
-[[nodiscard]] HfnlChannel<Range, Frequency, Wind> makeHfnlChannel(std::unique_ptr<Grid2D<Range, Frequency, Wind>> values,
-    std::unique_ptr<Grid2D<Range, Frequency, Wind>> denoisedValues, const char *name)
+[[nodiscard]] HfnlChannel<Range, Frequency, Wind> makeHfnlChannel(std::unique_ptr<PowerSpectrum<Range, Frequency, Wind>> values,
+    std::unique_ptr<PowerSpectrum<Range, Frequency, Wind>> denoisedValues, const char *name)
 {
     auto radial = RadialWindCalculation::Calc(*denoisedValues);
     return {{name ? name : "", std::move(values), std::move(radial.ws), std::move(radial.cnr)}, std::move(denoisedValues)};
