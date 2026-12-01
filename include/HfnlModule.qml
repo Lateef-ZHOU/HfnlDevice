@@ -77,7 +77,7 @@ ModulePage {
                 configuration: ({
                         heightBins: spec.rows,
                         maxHeight: spec.rows * spec.gateSpacing,
-                        windowSeconds: spec.barbWindow,
+                        capacity: spec.barbCapacity,
                         columnSeconds: spec.barbColumn
                     })
                 Connections {
@@ -94,7 +94,7 @@ ModulePage {
                 configuration: ({
                         heightBins: spec.rows,
                         maxHeight: spec.rows * spec.gateSpacing,
-                        windowSeconds: spec.barbWindow,
+                        capacity: spec.barbCapacity,
                         columnSeconds: spec.barbColumn
                     })
                 Connections {
